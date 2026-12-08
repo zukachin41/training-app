@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   format,
@@ -37,36 +37,122 @@ interface Draft {
   running_distance: string;
   training_content: string;
   feelings: string;
+  photos: DraftPhoto[];
+}
+
+interface DraftPhoto {
+  blob: Blob;
+  name: string;
+  type: string;
+  lastModified: number;
 }
 
 const DRAFT_KEY = 'training-record-draft';
+const DRAFT_DATABASE = 'training-record-drafts';
+const DRAFT_STORE = 'drafts';
+const DRAFT_ID = 'current';
 
-function loadDraft(): Draft | null {
+function openDraftDatabase(): Promise<IDBDatabase> {
+  if (typeof window === 'undefined' || !window.indexedDB) {
+    return Promise.reject(new Error('このブラウザーでは下書き保存を利用できません。'));
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = window.indexedDB.open(DRAFT_DATABASE, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(DRAFT_STORE)) {
+        request.result.createObjectStore(DRAFT_STORE);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error('下書きデータベースを開けませんでした。'));
+  });
+}
+
+async function loadDraft(): Promise<Draft | null> {
   if (typeof window === 'undefined') return null;
+
+  if (window.indexedDB) {
+    const database = await openDraftDatabase();
+    try {
+      const storedDraft = await new Promise<Draft | null>((resolve, reject) => {
+        const transaction = database.transaction(DRAFT_STORE, 'readonly');
+        const request = transaction.objectStore(DRAFT_STORE).get(DRAFT_ID);
+        let draft: Draft | null = null;
+        request.onsuccess = () => {
+          draft = request.result ?? null;
+        };
+        transaction.oncomplete = () => resolve(draft);
+        transaction.onerror = () =>
+          reject(transaction.error ?? new Error('下書きを読み込めませんでした。'));
+        transaction.onabort = () =>
+          reject(transaction.error ?? new Error('下書きの読み込みが中断されました。'));
+      });
+      if (storedDraft) return storedDraft;
+    } finally {
+      database.close();
+    }
+  }
+
   const raw = localStorage.getItem(DRAFT_KEY);
-  return raw ? JSON.parse(raw) : null;
+  if (!raw) return null;
+
+  const legacyDraft: Partial<Draft> = JSON.parse(raw);
+  return {
+    record_date: legacyDraft.record_date ?? '',
+    sleep_hours: legacyDraft.sleep_hours ?? '',
+    fatigue_level: legacyDraft.fatigue_level ?? '',
+    condition: legacyDraft.condition ?? '',
+    running_distance: legacyDraft.running_distance ?? '',
+    training_content: legacyDraft.training_content ?? '',
+    feelings: legacyDraft.feelings ?? '',
+    photos: [],
+  };
+}
+
+async function storeDraft(draft: Draft): Promise<void> {
+  const database = await openDraftDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(DRAFT_STORE, 'readwrite');
+      transaction.objectStore(DRAFT_STORE).put(draft, DRAFT_ID);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('下書きを保存できませんでした。'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('下書きの保存が中断されました。'));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+async function clearDraft(): Promise<void> {
+  if (typeof window !== 'undefined' && window.indexedDB) {
+    const database = await openDraftDatabase();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction(DRAFT_STORE, 'readwrite');
+        transaction.objectStore(DRAFT_STORE).delete(DRAFT_ID);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () =>
+          reject(transaction.error ?? new Error('下書きを削除できませんでした。'));
+        transaction.onabort = () =>
+          reject(transaction.error ?? new Error('下書きの削除が中断されました。'));
+      });
+    } finally {
+      database.close();
+    }
+  }
+  localStorage.removeItem(DRAFT_KEY);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '不明なエラーが発生しました。';
 }
 
 export function RecordForm(props: RecordFormProps) {
-  // 新規登録画面では、マウント後に下書きの有無を確認する（SSR対応）
-  const [hasDraft, setHasDraft] = useState(false);
-  useEffect(() => {
-    if (props.mode === 'new' && loadDraft()) {
-      setHasDraft(true);
-    }
-  }, [props.mode]);
-
-  if (hasDraft) {
-    return (
-      <div className="space-y-4">
-        <div className="rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-800">
-          保存された下書きがあります。「下書きを復元」ボタンで入力内容を戻せます。
-        </div>
-        <RecordFormInner {...props} onRestoreDraft={() => setHasDraft(false)} />
-      </div>
-    );
-  }
-
   return <RecordFormInner {...props} />;
 }
 
@@ -75,8 +161,7 @@ function RecordFormInner({
   existingPhotos = [],
   onRemoveExistingPhoto,
   mode,
-  onRestoreDraft,
-}: RecordFormProps & { onRestoreDraft?: () => void }) {
+}: RecordFormProps) {
   const router = useRouter();
   const todayStr = format(new Date(), 'yyyy-MM-dd');
 
@@ -99,6 +184,32 @@ function RecordFormInner({
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  const photoPreviewUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    if (mode !== 'new') return;
+
+    let active = true;
+    loadDraft()
+      .then((draft) => {
+        if (active) setHasDraft(Boolean(draft));
+      })
+      .catch((draftError: unknown) => {
+        if (active) setError(`下書きの確認に失敗しました: ${errorMessage(draftError)}`);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [mode]);
+
+  useEffect(
+    () => () => {
+      photoPreviewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    },
+    []
+  );
 
   // 編集画面で新規追加した写真のプレビュー
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -110,20 +221,26 @@ function RecordFormInner({
       }
     }
     setError('');
+    const previews = files.map((file) => URL.createObjectURL(file));
+    photoPreviewUrls.current.push(...previews);
     setPhotos((prev) => [...prev, ...files]);
-    setPhotoPreviews((prev) => [
-      ...prev,
-      ...files.map((f) => URL.createObjectURL(f)),
-    ]);
+    setPhotoPreviews((prev) => [...prev, ...previews]);
   }
 
   function removeNewPhoto(index: number) {
+    const preview = photoPreviews[index];
+    if (preview) {
+      URL.revokeObjectURL(preview);
+      photoPreviewUrls.current = photoPreviewUrls.current.filter(
+        (url) => url !== preview
+      );
+    }
     setPhotos((prev) => prev.filter((_, i) => i !== index));
     setPhotoPreviews((prev) => prev.filter((_, i) => i !== index));
   }
 
   // 下書きを一時保存する
-  function saveDraft() {
+  async function saveDraft() {
     const draft: Draft = {
       record_date: recordDate,
       sleep_hours: sleepHours,
@@ -132,23 +249,56 @@ function RecordFormInner({
       running_distance: runningDistance,
       training_content: trainingContent,
       feelings: feelings,
+      photos: photos.map((photo) => ({
+        blob: photo,
+        name: photo.name,
+        type: photo.type,
+        lastModified: photo.lastModified,
+      })),
     };
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    alert('下書きを保存しました。');
+    setError('');
+    try {
+      await storeDraft(draft);
+      setHasDraft(true);
+      alert('下書きを保存しました。');
+    } catch (draftError) {
+      setError(`下書きの保存に失敗しました: ${errorMessage(draftError)}`);
+    }
   }
 
   // 下書きを復元する
-  function restoreDraft() {
-    const draft = loadDraft();
-    if (!draft) return;
-    setRecordDate(draft.record_date || todayStr);
-    setSleepHours(draft.sleep_hours ?? '');
-    setFatigueLevel(draft.fatigue_level ?? '');
-    setCondition(draft.condition ?? '');
-    setRunningDistance(draft.running_distance ?? '');
-    setTrainingContent(draft.training_content ?? '');
-    setFeelings(draft.feelings ?? '');
-    onRestoreDraft?.();
+  async function restoreDraft() {
+    setError('');
+    try {
+      const draft = await loadDraft();
+      if (!draft) {
+        setHasDraft(false);
+        return;
+      }
+
+      setRecordDate(draft.record_date || todayStr);
+      setSleepHours(draft.sleep_hours ?? '');
+      setFatigueLevel(draft.fatigue_level ?? '');
+      setCondition(draft.condition ?? '');
+      setRunningDistance(draft.running_distance ?? '');
+      setTrainingContent(draft.training_content ?? '');
+      setFeelings(draft.feelings ?? '');
+
+      const restoredPhotos = (draft.photos ?? []).map(
+        (photo) =>
+          new File([photo.blob], photo.name, {
+            type: photo.type,
+            lastModified: photo.lastModified,
+          })
+      );
+      const previews = restoredPhotos.map((photo) => URL.createObjectURL(photo));
+      photoPreviewUrls.current.push(...previews);
+      setPhotos(restoredPhotos);
+      setPhotoPreviews(previews);
+      setHasDraft(false);
+    } catch (draftError) {
+      setError(`下書きの復元に失敗しました: ${errorMessage(draftError)}`);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -214,13 +364,23 @@ function RecordFormInner({
     }
 
     // 成功したら下書きを消す
-    localStorage.removeItem(DRAFT_KEY);
+    try {
+      await clearDraft();
+    } catch (draftError) {
+      alert(`記録は保存されましたが、下書きの削除に失敗しました: ${errorMessage(draftError)}`);
+    }
 
     router.replace(`/records/${recordId}`);
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <>
+      {mode === 'new' && hasDraft && (
+        <div className="mb-5 rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-800">
+          保存された下書きがあります。「下書きを復元」ボタンで入力内容を戻せます。
+        </div>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor="record_date">記録日</Label>
         <Input
@@ -381,7 +541,7 @@ function RecordFormInner({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex gap-2">
-        {onRestoreDraft && (
+        {mode === 'new' && hasDraft && (
           <Button
             type="button"
             variant="outline"
@@ -409,6 +569,7 @@ function RecordFormInner({
           {saving ? '保存中…' : '保存する'}
         </Button>
       </div>
-    </form>
+      </form>
+    </>
   );
 }
