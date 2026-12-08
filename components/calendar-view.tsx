@@ -9,6 +9,7 @@ import {
   endOfWeek,
   addMonths,
   format,
+  startOfDay,
   isSameMonth,
   isSameDay,
   parseISO,
@@ -37,6 +38,7 @@ export function CalendarView({
   const router = useRouter();
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
   const [records, setRecords] = useState<TrainingRecord[]>([]);
+  const [weekRecords, setWeekRecords] = useState<TrainingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -46,20 +48,29 @@ export function CalendarView({
     // 表示月の前後1週間を含めて取得（週間集計を正しく出すため）
     const from = format(startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 }), 'yyyy-MM-dd');
     const to = format(endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const now = new Date();
+    const weekFrom = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const weekTo = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
 
-    const res = await fetch(
-      `/api/records?userId=${userId}&from=${from}&to=${to}`
-    );
+    const [monthRes, weekRes] = await Promise.all([
+      fetch(`/api/records?userId=${userId}&from=${from}&to=${to}`),
+      fetch(`/api/records?userId=${userId}&from=${weekFrom}&to=${weekTo}`),
+    ]);
 
-    if (!res.ok) {
+    if (!monthRes.ok || !weekRes.ok) {
       setError('記録の取得に失敗しました。');
       setRecords([]);
+      setWeekRecords([]);
       setLoading(false);
       return;
     }
 
-    const data = await res.json();
-    setRecords(data.records ?? []);
+    const [monthData, weekData] = await Promise.all([
+      monthRes.json(),
+      weekRes.json(),
+    ]);
+    setRecords(monthData.records ?? []);
+    setWeekRecords(weekData.records ?? []);
     setLoading(false);
   }, [userId, currentMonth]);
 
@@ -76,21 +87,34 @@ export function CalendarView({
   }, [records]);
 
   const weekDistance = useMemo(() => {
-    const now = new Date();
-    const start = startOfWeek(now, { weekStartsOn: 1 });
-    const end = endOfWeek(now, { weekStartsOn: 1 });
-    return records
-      .filter((r) => {
-        const d = parseISO(r.record_date);
-        return d >= start && d <= end;
-      })
-      .reduce((sum, r) => sum + Number(r.running_distance ?? 0), 0);
-  }, [records]);
+    const enteredDistances = weekRecords.filter((r) => r.running_distance != null);
+
+    return {
+      total: enteredDistances.reduce(
+        (sum, r) => sum + Number(r.running_distance),
+        0
+      ),
+      recordCount: weekRecords.length,
+      missingCount: weekRecords.length - enteredDistances.length,
+      hasEnteredDistance: enteredDistances.length > 0,
+    };
+  }, [weekRecords]);
 
   const monthDistance = useMemo(() => {
-    return records
-      .filter((r) => isSameMonth(parseISO(r.record_date), currentMonth))
-      .reduce((sum, r) => sum + Number(r.running_distance ?? 0), 0);
+    const monthRecords = records.filter((r) =>
+      isSameMonth(parseISO(r.record_date), currentMonth)
+    );
+    const enteredDistances = monthRecords.filter((r) => r.running_distance != null);
+
+    return {
+      total: enteredDistances.reduce(
+        (sum, r) => sum + Number(r.running_distance),
+        0
+      ),
+      recordCount: monthRecords.length,
+      missingCount: monthRecords.length - enteredDistances.length,
+      hasEnteredDistance: enteredDistances.length > 0,
+    };
   }, [records, currentMonth]);
 
   const monthLabel = format(currentMonth, 'yyyy年M月', { locale: ja });
@@ -108,6 +132,14 @@ export function CalendarView({
     return list;
   }, [currentMonth]);
 
+  const weeks = useMemo(() => {
+    const list: Date[][] = [];
+    for (let i = 0; i < days.length; i += 7) {
+      list.push(days.slice(i, i + 7));
+    }
+    return list;
+  }, [days]);
+
   const today = new Date();
 
   return (
@@ -120,18 +152,44 @@ export function CalendarView({
           <div className="rounded-xl border border-border bg-white p-4">
             <p className="text-xs text-muted-foreground">今週の総走行距離</p>
             <p className="mt-1 text-2xl font-bold">
-              {weekDistance.toFixed(1)}
-              <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
+              {weekDistance.hasEnteredDistance ? (
+                <>
+                  {weekDistance.total.toFixed(1)}
+                  <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
+                </>
+              ) : weekDistance.recordCount > 0 ? (
+                '未入力'
+              ) : (
+                '—'
+              )}
             </p>
+            {weekDistance.missingCount > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                距離未入力 {weekDistance.missingCount}件
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-border bg-white p-4">
             <p className="text-xs text-muted-foreground">
               {monthLabel}の総走行距離
             </p>
             <p className="mt-1 text-2xl font-bold">
-              {monthDistance.toFixed(1)}
-              <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
+              {monthDistance.hasEnteredDistance ? (
+                <>
+                  {monthDistance.total.toFixed(1)}
+                  <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
+                </>
+              ) : monthDistance.recordCount > 0 ? (
+                '未入力'
+              ) : (
+                '—'
+              )}
             </p>
+            {monthDistance.missingCount > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                距離未入力 {monthDistance.missingCount}件
+              </p>
+            )}
           </div>
         </section>
 
@@ -154,6 +212,11 @@ export function CalendarView({
               翌月
             </Button>
           </div>
+          {showAthleteActions && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              記録のない過去日を選ぶと、その日の練習を追加できます。
+            </p>
+          )}
 
           {loading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -162,47 +225,104 @@ export function CalendarView({
           ) : error ? (
             <p className="py-8 text-center text-sm text-destructive">{error}</p>
           ) : (
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {WEEKDAYS.map((w) => (
-                <div key={w} className="pb-2 text-xs text-muted-foreground">
-                  {w}
-                </div>
-              ))}
-
-              {days.map((day) => {
-                const key = format(day, 'yyyy-MM-dd');
-                const record = recordByDate.get(key);
-                const inMonth = isSameMonth(day, currentMonth);
-                const isToday = isSameDay(day, today);
+            <div className="space-y-1">
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="pb-2 text-xs text-muted-foreground">
+                    {w}
+                  </div>
+                ))}
+              </div>
+              {weeks.map((week) => {
+                const weekStart = format(week[0], 'yyyy-MM-dd');
+                const weekEnd = format(week[6], 'yyyy-MM-dd');
+                const weekRecordEntries = records.filter(
+                  (record) =>
+                    record.record_date >= weekStart &&
+                    record.record_date <= weekEnd
+                );
+                const enteredDistances = weekRecordEntries.filter(
+                  (record) => record.running_distance != null
+                );
+                const weeklyTotal = enteredDistances.reduce(
+                  (sum, record) => sum + Number(record.running_distance),
+                  0
+                );
+                const missingDistanceCount =
+                  weekRecordEntries.length - enteredDistances.length;
 
                 return (
-                  <button
-                    key={key}
-                    onClick={() => router.push(`/records/${record?.record_id ?? key}`)}
-                    disabled={!record}
-                    className={`flex min-h-16 flex-col items-center justify-start rounded-lg px-1 py-1.5 text-sm transition-colors ${
-                      record
-                        ? 'cursor-pointer bg-violet-50 hover:bg-violet-100'
-                        : 'cursor-default'
-                    } ${!inMonth ? 'text-muted-foreground/40' : ''} ${
-                      isToday ? 'ring-1 ring-violet-400' : ''
-                    }`}
-                  >
-                    <span
-                      className={`${
-                        isToday
-                          ? 'flex h-6 w-6 items-center justify-center rounded-full bg-violet-500 font-medium text-white'
-                          : ''
-                      }`}
-                    >
-                      {format(day, 'd')}
-                    </span>
-                    {record && (
-                      <span className="mt-0.5 text-[10px] leading-tight text-violet-700">
-                        {Number(record.running_distance ?? 0).toFixed(1)}km
-                      </span>
-                    )}
-                  </button>
+                  <div key={weekStart}>
+                    <div className="grid grid-cols-7 gap-1 text-center">
+                      {week.map((day) => {
+                        const key = format(day, 'yyyy-MM-dd');
+                        const record = recordByDate.get(key);
+                        const inMonth = isSameMonth(day, currentMonth);
+                        const isToday = isSameDay(day, today);
+                        const canAddRecord =
+                          showAthleteActions &&
+                          inMonth &&
+                          day <= startOfDay(today);
+
+                        return (
+                          <button
+                            key={key}
+                            onClick={() =>
+                              router.push(
+                                record
+                                  ? `/records/${record.record_id}`
+                                  : `/records/new?date=${key}`
+                              )
+                            }
+                            disabled={!record && !canAddRecord}
+                            aria-label={
+                              record
+                                ? `${key}の記録を見る`
+                                : canAddRecord
+                                  ? `${key}の記録を追加する`
+                                  : key
+                            }
+                            className={`flex min-h-16 flex-col items-center justify-start rounded-lg px-1 py-1.5 text-sm transition-colors ${
+                              record
+                                ? 'cursor-pointer bg-violet-50 hover:bg-violet-100'
+                                : canAddRecord
+                                  ? 'cursor-pointer hover:bg-violet-50'
+                                  : 'cursor-default'
+                            } ${!inMonth ? 'text-muted-foreground/40' : ''} ${
+                              isToday ? 'ring-1 ring-violet-400' : ''
+                            }`}
+                          >
+                            <span
+                              className={`${
+                                isToday
+                                  ? 'flex h-6 w-6 items-center justify-center rounded-full bg-violet-500 font-medium text-white'
+                                  : ''
+                              }`}
+                            >
+                              {format(day, 'd')}
+                            </span>
+                            {record && (
+                              <span className="mt-0.5 text-[10px] leading-tight text-violet-700">
+                                {record.running_distance != null
+                                  ? `${Number(record.running_distance).toFixed(1)}km`
+                                  : '未入力'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="px-1 pb-1 text-right text-xs text-muted-foreground">
+                      週合計：
+                      {enteredDistances.length > 0
+                        ? ` ${weeklyTotal.toFixed(1)} km`
+                        : weekRecordEntries.length > 0
+                          ? ' 未入力'
+                          : ' —'}
+                      {missingDistanceCount > 0 &&
+                        `（距離未入力 ${missingDistanceCount}件）`}
+                    </p>
+                  </div>
                 );
               })}
             </div>

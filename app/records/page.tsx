@@ -82,7 +82,9 @@ export default function RecordListPage() {
                 </p>
               </div>
               <p className="text-sm font-bold text-violet-600">
-                {Number(record.running_distance ?? 0).toFixed(1)} km
+                {record.running_distance != null
+                  ? `${Number(record.running_distance).toFixed(1)} km`
+                  : '未入力'}
               </p>
             </button>
           ))}

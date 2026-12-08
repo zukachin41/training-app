@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   format,
+  isValid,
+  parseISO,
 } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import {
@@ -189,6 +191,17 @@ function RecordFormInner({
 
   useEffect(() => {
     if (mode !== 'new') return;
+
+    const requestedDate = new URLSearchParams(window.location.search).get('date');
+    if (requestedDate) {
+      const parsedDate = parseISO(requestedDate);
+      if (
+        isValid(parsedDate) &&
+        format(parsedDate, 'yyyy-MM-dd') === requestedDate
+      ) {
+        setRecordDate(requestedDate);
+      }
+    }
 
     let active = true;
     loadDraft()

@@ -146,8 +146,14 @@ export default function RecordDetailPage() {
         <section className="rounded-xl border border-border bg-white p-5">
           <p className="text-xs text-muted-foreground">走行距離</p>
           <p className="mt-1 text-2xl font-bold">
-            {record.running_distance != null ? Number(record.running_distance).toFixed(1) : '—'}
-            <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
+            {record.running_distance != null ? (
+              <>
+                {Number(record.running_distance).toFixed(1)}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
+              </>
+            ) : (
+              '未入力'
+            )}
           </p>
         </section>
 
