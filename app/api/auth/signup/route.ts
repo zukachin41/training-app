@@ -4,7 +4,7 @@ import { MOCK_MODE } from '@/lib/config';
 
 /**
  * 新規登録（POST /api/auth/signup）。
- * モックモード時は常に成功したことにする。
+ * モックモードでは実アカウントを作成しない。
  */
 export async function POST(request: Request) {
   const { name, email, password, role } = await request.json();
@@ -24,7 +24,11 @@ export async function POST(request: Request) {
   }
 
   if (MOCK_MODE) {
-    return NextResponse.json({ success: true, mock: true });
+    return NextResponse.json({
+      success: true,
+      mock: true,
+      emailConfirmationRequired: false,
+    });
   }
 
   const supabase = createClient();
@@ -32,6 +36,9 @@ export async function POST(request: Request) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
+    options: {
+      data: { name, role },
+    },
   });
 
   if (error) {
@@ -48,25 +55,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const { error: profileError } = await supabase.from('users').insert({
-    user_id: data.user.id,
-    name,
-    email,
-    role,
+  return NextResponse.json({
+    success: true,
+    emailConfirmationRequired: !data.session,
   });
-
-if (profileError) {
-  console.error('Profile insert error:', profileError);
-
-  return NextResponse.json(
-    {
-      error: 'ユーザー情報の登録に失敗しました。',
-      details: profileError.message,
-      code: profileError.code,
-    },
-    { status: 400 }
-  );
-}
-
-  return NextResponse.json({ success: true });
 }

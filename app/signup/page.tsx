@@ -27,21 +27,36 @@ export default function SignupPage() {
 
     setLoading(true);
 
-    const res = await fetch('/api/auth/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password, role }),
-    });
-
-    if (!res.ok) {
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, role }),
+      });
       const data = await res.json();
-      setError(data.error || '新規登録に失敗しました。');
-      setLoading(false);
-      return;
-    }
 
-    alert('登録が完了しました。ログインしてください。');
-    router.replace('/login');
+      if (!res.ok) {
+        setError(data.error || '新規登録に失敗しました。');
+        setLoading(false);
+        return;
+      }
+
+      if (data.mock) {
+        setError('プレビューモードでは実アカウントを作成できません。Supabaseを接続してから登録してください。');
+        setLoading(false);
+        return;
+      }
+
+      alert(
+        data.emailConfirmationRequired
+          ? '確認メールを送信しました。メールアドレスを確認してからログインしてください。'
+          : '登録が完了しました。ログインしてください。'
+      );
+      router.replace('/login');
+    } catch {
+      setError('通信に失敗しました。接続を確認してもう一度お試しください。');
+      setLoading(false);
+    }
   }
 
   return (
@@ -91,6 +106,9 @@ export default function SignupPage() {
 
           <div className="space-y-2">
             <Label>ユーザー種別</Label>
+            <p className="text-xs text-muted-foreground">
+              選択した種別はアカウントに保存され、ログイン後の画面に反映されます。
+            </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"

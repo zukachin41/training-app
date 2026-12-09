@@ -4,7 +4,7 @@ import { MOCK_MODE } from '@/lib/config';
 
 /**
  * ログイン（POST /api/auth/login）。
- * モックモード時は常に成功し、入力メールで選手/指導者を切り替える。
+ * モックモード時はプレビュー用ログインとして成功する。
  */
 export async function POST(request: Request) {
   const { email, password } = await request.json();
@@ -17,7 +17,6 @@ export async function POST(request: Request) {
   }
 
   if (MOCK_MODE) {
-    // プレビュー用: メールに "coach" が含まれる場合は指導者としてログイン
     return NextResponse.json({ success: true, mock: true });
   }
 

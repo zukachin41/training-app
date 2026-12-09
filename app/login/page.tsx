@@ -31,20 +31,21 @@ export default function LoginPage() {
     }
 
     // ここから下（旧 router.replace の部分）を window.location.assign に変更
-    const meRes = await fetch('/api/auth/me');
-    if (meRes.ok) {
-      const { user, mock } = await meRes.json();
-      if (mock) {
-        const nextPath = email.toLowerCase().includes('coach')
-          ? '/coach'
-          : '/calendar';
-        window.location.assign(nextPath);
-      } else {
-        window.location.assign(user?.role === 'coach' ? '/coach' : '/calendar');
-      }
-    } else {
-      window.location.assign('/calendar');
+    const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+    if (!meRes.ok) {
+      setError('ログイン情報を確認できませんでした。もう一度お試しください。');
+      setLoading(false);
+      return;
     }
+
+    const { user } = await meRes.json();
+    if (!user || (user.role !== 'coach' && user.role !== 'athlete')) {
+      setError('アカウント情報を確認できません。管理者にお問い合わせください。');
+      setLoading(false);
+      return;
+    }
+
+    window.location.assign(user.role === 'coach' ? '/coach' : '/calendar');
   }
 
   return (
@@ -56,9 +57,7 @@ export default function LoginPage() {
             陸上競技の練習・体調記録アプリ
           </p>
           <p className="mt-3 rounded-md bg-violet-50 px-2 py-1.5 text-xs text-violet-700">
-            現在はプレビューモード（仮データ）で動作しています。
-            <br />
-            メールに「coach」を含めると指導者画面を確認できます。
+            ログイン後は、登録時に選択したアカウント種別に応じた画面が表示されます。
           </p>
         </div>
 
