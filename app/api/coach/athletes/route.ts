@@ -1,44 +1,53 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { coachAthleteRpcError } from '@/lib/api/coach-athlete-rpc-error';
+import { requireAppUser } from '@/lib/api/require-app-user';
 import { MOCK_MODE } from '@/lib/config';
-import { MOCK_ATHLETE, MOCK_COACH } from '@/lib/mock-data';
+import { MOCK_ATHLETE } from '@/lib/mock-data';
+import { createClient } from '@/lib/supabase/server';
 
-/** モックモード時の担当選手一覧 */
-function mockAthletes() {
-  return [
-    {
-      id: 'mock-link-1',
-      athlete_id: MOCK_ATHLETE.user_id,
-      name: MOCK_ATHLETE.name,
-      email: MOCK_ATHLETE.email,
-    },
-  ];
-}
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * 担当選手一覧の取得（GET /api/coach/athletes）。
- */
+/** 承認済みの担当選手一覧を取得する。 */
 export async function GET() {
   if (MOCK_MODE) {
-    return NextResponse.json({ athletes: mockAthletes(), mock: true });
+    return NextResponse.json({
+      athletes: [
+        {
+          id: 'mock-link-1',
+          athlete_id: MOCK_ATHLETE.user_id,
+          name: MOCK_ATHLETE.name,
+          email: MOCK_ATHLETE.email,
+        },
+      ],
+      mock: true,
+    });
   }
 
   const supabase = createClient();
+  const appUser = await requireAppUser(supabase);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (!appUser.ok) {
+    return NextResponse.json(
+      { error: appUser.message },
+      { status: appUser.status }
+    );
+  }
 
-  if (!user) {
-    return NextResponse.json({ error: 'ログインが必要です。' }, { status: 401 });
+  if (appUser.role !== 'coach') {
+    return NextResponse.json(
+      { error: '担当選手一覧は指導者アカウントで利用できます。' },
+      { status: 403 }
+    );
   }
 
   const { data, error } = await supabase
     .from('coach_athletes')
     .select('id, athlete_id, athlete:users!coach_athletes_athlete_id_fkey(name, email)')
-    .eq('coach_id', user.id);
+    .eq('coach_id', appUser.userId);
 
   if (error) {
+    console.error('Failed to fetch linked athletes.', error);
     return NextResponse.json(
       { error: '担当選手の取得に失敗しました。' },
       { status: 500 }
@@ -46,7 +55,10 @@ export async function GET() {
   }
 
   const athletes = (data ?? []).map((row) => {
-    const profile = row.athlete as unknown as { name: string; email: string } | null;
+    const profile = row.athlete as unknown as {
+      name: string;
+      email: string;
+    } | null;
     return {
       id: row.id,
       athlete_id: row.athlete_id,
@@ -58,87 +70,66 @@ export async function GET() {
   return NextResponse.json({ athletes });
 }
 
-/**
- * 選手の紐付け登録（POST /api/coach/athletes）。
- * メールアドレスで選手を検索して紐付ける。重複登録はしない。
- */
+/** 選手に紐づけ申請を送る。 */
 export async function POST(request: Request) {
-  const { email } = await request.json();
-
-  if (!email) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
     return NextResponse.json(
-      { error: 'メールアドレスを入力してください。' },
+      { error: '送信内容を読み取れませんでした。' },
+      { status: 400 }
+    );
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json(
+      { error: '申請する選手を選択してください。' },
+      { status: 400 }
+    );
+  }
+
+  const athleteId = (body as { athlete_id?: unknown }).athlete_id;
+  if (typeof athleteId !== 'string' || !UUID_PATTERN.test(athleteId)) {
+    return NextResponse.json(
+      { error: '申請する選手を一覧から選択してください。' },
       { status: 400 }
     );
   }
 
   if (MOCK_MODE) {
-    if (email === MOCK_ATHLETE.email) {
-      return NextResponse.json(
-        { error: 'この選手は既に登録されています。' },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json({ success: true, mock: true });
+    return NextResponse.json({
+      success: true,
+      request_id: `mock-request-${Date.now()}`,
+      mock: true,
+    });
   }
 
   const supabase = createClient();
+  const appUser = await requireAppUser(supabase);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: 'ログインが必要です。' }, { status: 401 });
-  }
-
-  // 選手を検索
-  const { data: athlete } = await supabase
-    .from('users')
-    .select('user_id, role')
-    .eq('email', email)
-    .maybeSingle();
-
-  if (!athlete) {
+  if (!appUser.ok) {
     return NextResponse.json(
-      { error: 'そのメールアドレスのユーザーが見つかりません。' },
-      { status: 404 }
+      { error: appUser.message },
+      { status: appUser.status }
     );
   }
 
-  if (athlete.role !== 'athlete') {
+  if (appUser.role !== 'coach') {
     return NextResponse.json(
-      { error: '選手（athlete）のアカウントのみ紐付けできます。' },
-      { status: 400 }
+      { error: '申請を送信できるのは指導者アカウントです。' },
+      { status: 403 }
     );
   }
 
-  // 重複チェック
-  const { data: existing } = await supabase
-    .from('coach_athletes')
-    .select('id')
-    .eq('coach_id', user.id)
-    .eq('athlete_id', athlete.user_id)
-    .maybeSingle();
-
-  if (existing) {
-    return NextResponse.json(
-      { error: 'この選手は既に登録されています。' },
-      { status: 400 }
-    );
-  }
-
-  const { error } = await supabase.from('coach_athletes').insert({
-    coach_id: user.id,
-    athlete_id: athlete.user_id,
-  });
+  const { data, error } = await supabase.rpc(
+    'create_coach_athlete_request',
+    { p_athlete_id: athleteId }
+  );
 
   if (error) {
-    return NextResponse.json(
-      { error: '選手の登録に失敗しました。' },
-      { status: 500 }
-    );
+    return coachAthleteRpcError(error, '紐づけ申請を送信できませんでした。');
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, request_id: data });
 }

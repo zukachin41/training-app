@@ -25,3 +25,25 @@ export interface MealPhoto {
   photo_url: string;
   created_at: string;
 }
+
+export type CoachAthleteRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
+
+export interface CoachAthleteRequest {
+  request_id: string;
+  status: CoachAthleteRequestStatus;
+  direction: 'sent' | 'received';
+  other_user_id: string;
+  other_name: string;
+  other_email: string | null;
+  created_at: string;
+  responded_at: string | null;
+}
+
+export interface AthleteSearchResult {
+  athlete_id: string;
+  athlete_name: string;
+}

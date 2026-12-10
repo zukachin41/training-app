@@ -1,9 +1,7 @@
 /**
- * Supabase未設定でも画面プレビューできるようにするモックデータ。
- * 環境変数（NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY）が
- * 設定されていない場合に、各APIがこのデータを返す。
- *
- * ※ 実際のSupabase接続後はこのファイルは使われない。
+ * Supabase未設定時の画面プレビューと、ログイン不要デモで使うサンプルデータ。
+ * APIがこのデータを返すのは環境変数が未設定の場合のみ。
+ * デモ画面ではSupabaseの実データを使わず、このファイルの記録だけを表示する。
  */
 
 export const MOCK_ATHLETE = {

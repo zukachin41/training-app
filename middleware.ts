@@ -2,7 +2,11 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/signup'];
+const PUBLIC_PATHS = ['/login', '/signup', '/demo'];
+
+function isPublicPath(path: string) {
+  return PUBLIC_PATHS.includes(path) || path.startsWith('/demo/');
+}
 
 /** Supabase未設定（モックプレビュー時）はリダイレクトせず素通しする */
 function isSupabaseConfigured() {
@@ -53,7 +57,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // 未ログインで保護ページにアクセス → ログイン画面へ
-  if (!user && !PUBLIC_PATHS.includes(path)) {
+  if (!user && !isPublicPath(path)) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 

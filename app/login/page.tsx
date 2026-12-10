@@ -101,6 +101,14 @@ export default function LoginPage() {
             新規登録はこちら
           </Link>
         </div>
+        <div className="mt-3 text-center">
+          <Link
+            href="/demo"
+            className="text-sm font-medium text-violet-700 underline hover:text-violet-900"
+          >
+            ログインせずにデモを見る
+          </Link>
+        </div>
       </div>
     </main>
   );
