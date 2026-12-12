@@ -29,27 +29,27 @@ interface CalendarViewProps {
   userName: string;
   userRole: 'athlete' | 'coach';
   /** 選手の画面（記録入力ボタン等）を表示するか */
-  showAthleteActions?: boolean;
+  canManageRecords?: boolean;
   /** サンプルデータのみを表示する未ログインデモ */
-  demoMode?: boolean;
+  isDemoMode?: boolean;
 }
 
 export function CalendarView({
   userId,
   userName,
   userRole,
-  showAthleteActions = false,
-  demoMode = false,
+  canManageRecords = false,
+  isDemoMode = false,
 }: CalendarViewProps) {
   const router = useRouter();
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
   const [records, setRecords] = useState<TrainingRecord[]>([]);
   const [weekRecords, setWeekRecords] = useState<TrainingRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   const fetchRecords = useCallback(async () => {
-    setLoading(true);
+    setIsLoading(true);
     setError('');
     // 表示月の前後1週間を含めて取得（週間集計を正しく出すため）
     const from = format(startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 }), 'yyyy-MM-dd');
@@ -58,7 +58,7 @@ export function CalendarView({
     const weekFrom = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
     const weekTo = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd');
 
-    if (demoMode) {
+    if (isDemoMode) {
       const demoRecords = MOCK_RECORDS.filter(
         (record) => record.user_id === userId
       );
@@ -73,7 +73,7 @@ export function CalendarView({
             record.record_date >= weekFrom && record.record_date <= weekTo
         )
       );
-      setLoading(false);
+      setIsLoading(false);
       return;
     }
 
@@ -86,7 +86,7 @@ export function CalendarView({
       setError('記録の取得に失敗しました。');
       setRecords([]);
       setWeekRecords([]);
-      setLoading(false);
+      setIsLoading(false);
       return;
     }
 
@@ -96,8 +96,8 @@ export function CalendarView({
     ]);
     setRecords(monthData.records ?? []);
     setWeekRecords(weekData.records ?? []);
-    setLoading(false);
-  }, [userId, currentMonth, demoMode]);
+    setIsLoading(false);
+  }, [userId, currentMonth, isDemoMode]);
 
   useEffect(() => {
     fetchRecords();
@@ -169,7 +169,7 @@ export function CalendarView({
 
   return (
     <div className="min-h-screen bg-muted/50 pb-20 md:pb-8">
-      {demoMode ? (
+      {isDemoMode ? (
         <DemoHeader />
       ) : (
         <AppHeader
@@ -178,7 +178,7 @@ export function CalendarView({
       )}
 
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-        {demoMode && (
+        {isDemoMode && (
           <section className="rounded-xl border border-violet-200 bg-violet-50 p-4">
             <p className="font-medium text-violet-900">ゲスト用デモ画面</p>
             <p className="mt-1 text-sm text-violet-800">
@@ -187,7 +187,7 @@ export function CalendarView({
           </section>
         )}
 
-        {showAthleteActions && userRole === 'athlete' && (
+        {canManageRecords && userRole === 'athlete' && (
           <CoachAthleteRequests role="athlete" />
         )}
 
@@ -256,13 +256,13 @@ export function CalendarView({
               翌月
             </Button>
           </div>
-          {showAthleteActions && (
+          {canManageRecords && (
             <p className="mb-3 text-xs text-muted-foreground">
               記録のない過去日を選ぶと、その日の練習を追加できます。
             </p>
           )}
 
-          {loading ? (
+          {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               読み込み中…
             </p>
@@ -304,8 +304,8 @@ export function CalendarView({
                         const inMonth = isSameMonth(day, currentMonth);
                         const isToday = isSameDay(day, today);
                         const canAddRecord =
-                          !demoMode &&
-                          showAthleteActions &&
+                          !isDemoMode &&
+                          canManageRecords &&
                           inMonth &&
                           day <= startOfDay(today);
 
@@ -315,7 +315,7 @@ export function CalendarView({
                             onClick={() =>
                               router.push(
                                 record
-                                  ? demoMode
+                                  ? isDemoMode
                                     ? `/demo/records/${record.record_id}`
                                     : `/records/${record.record_id}`
                                   : `/records/new?date=${key}`
@@ -377,7 +377,7 @@ export function CalendarView({
         </section>
 
         {/* 記録入力エリア（選手のみ） */}
-        {showAthleteActions && !demoMode && (
+        {canManageRecords && !isDemoMode && (
           <section className="rounded-xl border border-border bg-white p-4">
             <h2 className="mb-3 font-bold">記録入力</h2>
             <Button

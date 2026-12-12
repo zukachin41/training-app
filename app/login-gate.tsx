@@ -6,16 +6,16 @@ import { useAuth } from '@/components/auth-provider';
 
 export default function LoginGate() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, isAuthLoading } = useAuth();
 
   useEffect(() => {
-    if (loading) return;
+    if (isAuthLoading) return;
     if (!user) {
       router.replace('/login');
     } else {
       router.replace(user.role === 'coach' ? '/coach' : '/calendar');
     }
-  }, [loading, user, router]);
+  }, [isAuthLoading, user, router]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/50">

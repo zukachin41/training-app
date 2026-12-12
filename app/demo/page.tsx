@@ -7,7 +7,7 @@ export default function DemoPage() {
       userId={MOCK_ATHLETE.user_id}
       userName="デモ選手"
       userRole="athlete"
-      demoMode
+      isDemoMode
     />
   );
 }

@@ -19,12 +19,12 @@ export default function CoachAthleteCalendarPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const athleteId = params.id;
-  const { user, loading: authLoading } = useAuth();
+  const { user, isAuthLoading } = useAuth();
   const [athlete, setAthlete] = useState<AthleteInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (authLoading || !user) return;
+    if (isAuthLoading || !user) return;
     if (user.role !== 'coach') {
       router.replace('/calendar');
       return;
@@ -39,13 +39,13 @@ export default function CoachAthleteCalendarPage() {
         );
         setAthlete(found ?? null);
       }
-      setLoading(false);
+      setIsLoading(false);
     }
 
     fetchAthlete();
-  }, [authLoading, user, athleteId, router]);
+  }, [isAuthLoading, user, athleteId, router]);
 
-  if (authLoading || loading || !user) {
+  if (isAuthLoading || isLoading || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/50">
         <p className="text-sm text-muted-foreground">読み込み中…</p>

@@ -6,16 +6,16 @@ import { createClient } from '@/lib/supabase/client';
 
 interface AuthContextValue {
   user: AppUser | null;
-  loading: boolean;
+  isAuthLoading: boolean;
   /** モックモード（Supabase未設定のプレビュー用）かどうか */
-  mock: boolean;
+  isMockMode: boolean;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
-  loading: true,
-  mock: false,
+  isAuthLoading: true,
+  isMockMode: false,
   refreshUser: async () => {},
 });
 
@@ -31,20 +31,22 @@ export function AuthProvider({
   initialMock = false,
 }: AuthProviderProps) {
   const [user, setUser] = useState<AppUser | null>(initialUser);
-  const [loading, setLoading] = useState<boolean>(initialUser === null);
-  const [mock, setMock] = useState<boolean>(initialMock);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(
+    initialUser === null
+  );
+  const [isMockMode, setIsMockMode] = useState<boolean>(initialMock);
 
   const refreshUser = useCallback(async () => {
-    setLoading(true);
+    setIsAuthLoading(true);
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setUser(data.user ?? null);
-        setMock(Boolean(data.mock));
+        setIsMockMode(Boolean(data.mock));
       } else {
         setUser(null);
-        setMock(false);
+        setIsMockMode(false);
       }
     } catch {
       setUser({
@@ -53,16 +55,16 @@ export function AuthProvider({
         email: 'athlete@example.com',
         role: 'athlete',
       });
-      setMock(true);
+      setIsMockMode(true);
     } finally {
-      setLoading(false);
+      setIsAuthLoading(false);
     }
   }, []);
 
   useEffect(() => {
     setUser(initialUser);
-    setMock(initialMock);
-    setLoading(false);
+    setIsMockMode(initialMock);
+    setIsAuthLoading(false);
   }, [initialUser, initialMock]);
 
   useEffect(() => {
@@ -72,8 +74,8 @@ export function AuthProvider({
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session?.user) {
         setUser(null);
-        setMock(false);
-        setLoading(false);
+        setIsMockMode(false);
+        setIsAuthLoading(false);
         return;
       }
       if (event === 'SIGNED_IN') {
@@ -87,7 +89,9 @@ export function AuthProvider({
   }, [refreshUser]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, mock, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, isAuthLoading, isMockMode, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

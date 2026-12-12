@@ -10,12 +10,12 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    setIsSubmitting(true);
 
     const res = await fetch('/api/auth/login', {
       method: 'POST',
@@ -26,7 +26,7 @@ export default function LoginPage() {
     if (!res.ok) {
       const data = await res.json();
       setError(data.error || 'ログインに失敗しました。');
-      setLoading(false);
+      setIsSubmitting(false);
       return;
     }
 
@@ -34,14 +34,14 @@ export default function LoginPage() {
     const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
     if (!meRes.ok) {
       setError('ログイン情報を確認できませんでした。もう一度お試しください。');
-      setLoading(false);
+      setIsSubmitting(false);
       return;
     }
 
     const { user } = await meRes.json();
     if (!user || (user.role !== 'coach' && user.role !== 'athlete')) {
       setError('アカウント情報を確認できません。管理者にお問い合わせください。');
-      setLoading(false);
+      setIsSubmitting(false);
       return;
     }
 
@@ -88,8 +88,8 @@ export default function LoginPage() {
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'ログイン中…' : 'ログイン'}
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? 'ログイン中…' : 'ログイン'}
           </Button>
         </form>
 

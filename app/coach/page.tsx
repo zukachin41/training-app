@@ -21,20 +21,20 @@ interface Athlete {
 
 export default function CoachPage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, isAuthLoading } = useAuth();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
-  const [listLoading, setListLoading] = useState(true);
+  const [isListLoading, setIsListLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [searchText, setSearchText] = useState('');
   const [selectedAthlete, setSelectedAthlete] =
     useState<AthleteSearchResult | null>(null);
   const [candidates, setCandidates] = useState<AthleteSearchResult[]>([]);
   const [highlightedCandidateIndex, setHighlightedCandidateIndex] = useState(-1);
-  const [searching, setSearching] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [message, setMessage] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const [requestRefreshToken, setRequestRefreshToken] = useState(0);
 
   const todayLabel = format(new Date(), 'yyyy年M月d日（E）', { locale: ja });
@@ -56,31 +56,31 @@ export default function CoachPage() {
     } catch {
       setListError('担当選手を取得できませんでした。通信状態をご確認ください。');
     } finally {
-      setListLoading(false);
+      setIsListLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (authLoading || !user) return;
+    if (isAuthLoading || !user) return;
     if (user.role !== 'coach') {
       router.replace('/calendar');
       return;
     }
     void fetchAthletes();
-  }, [authLoading, user, router, fetchAthletes]);
+  }, [isAuthLoading, user, router, fetchAthletes]);
 
   useEffect(() => {
     const query = searchText.trim();
 
     if (selectedAthlete?.athlete_name === query) {
       setCandidates([]);
-      setSearching(false);
+      setIsSearching(false);
       return;
     }
 
     if (query.length < 2) {
       setCandidates([]);
-      setSearching(false);
+      setIsSearching(false);
       setHasSearched(false);
       setSearchError('');
       return;
@@ -88,7 +88,7 @@ export default function CoachPage() {
 
     const controller = new AbortController();
     const timeoutId = window.setTimeout(async () => {
-      setSearching(true);
+      setIsSearching(true);
       setHasSearched(false);
       setSearchError('');
 
@@ -114,7 +114,7 @@ export default function CoachPage() {
           setSearchError('選手を検索できませんでした。通信状態をご確認ください。');
         }
       } finally {
-        if (!controller.signal.aborted) setSearching(false);
+        if (!controller.signal.aborted) setIsSearching(false);
       }
     }, 250);
 
@@ -143,7 +143,7 @@ export default function CoachPage() {
       return;
     }
 
-    setAdding(true);
+    setIsAdding(true);
     try {
       const response = await fetch('/api/coach/athletes', {
         method: 'POST',
@@ -166,11 +166,11 @@ export default function CoachPage() {
     } catch {
       setMessage('申請を送信できませんでした。通信状態をご確認ください。');
     } finally {
-      setAdding(false);
+      setIsAdding(false);
     }
   }
 
-  if (authLoading || !user) {
+  if (isAuthLoading || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/50">
         <p className="text-sm text-muted-foreground">読み込み中…</p>
@@ -191,7 +191,7 @@ export default function CoachPage() {
         <section className="rounded-xl border border-border bg-white p-5">
           <h2 className="mb-3 font-bold">担当選手一覧</h2>
 
-          {listLoading ? (
+          {isListLoading ? (
             <p className="text-sm text-muted-foreground">読み込み中…</p>
           ) : listError ? (
             <p role="alert" className="text-sm text-destructive">
@@ -290,7 +290,7 @@ export default function CoachPage() {
                   }
                 }}
               />
-              {searching && (
+              {isSearching && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   検索中…
                 </p>
@@ -342,10 +342,10 @@ export default function CoachPage() {
             )}
             <Button
               type="submit"
-              disabled={adding || !selectedAthlete}
+              disabled={isAdding || !selectedAthlete}
               className="w-full sm:w-auto"
             >
-              {adding ? '申請中…' : 'この選手に申請する'}
+              {isAdding ? '申請中…' : 'この選手に申請する'}
             </Button>
           </form>
 

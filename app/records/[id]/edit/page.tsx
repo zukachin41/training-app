@@ -13,20 +13,20 @@ export default function EditRecordPage() {
 
   const [record, setRecord] = useState<TrainingRecord | null>(null);
   const [photos, setPhotos] = useState<MealPhoto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isNotFound, setIsNotFound] = useState(false);
 
   const fetchRecord = useCallback(async () => {
     const res = await fetch(`/api/records/${id}`);
     if (!res.ok) {
-      setNotFound(true);
-      setLoading(false);
+      setIsNotFound(true);
+      setIsLoading(false);
       return;
     }
     const data = await res.json();
     setRecord(data.record);
     setPhotos(data.photos ?? []);
-    setLoading(false);
+    setIsLoading(false);
   }, [id]);
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export default function EditRecordPage() {
     }
   }
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/50">
         <p className="text-sm text-muted-foreground">読み込み中…</p>
@@ -56,7 +56,7 @@ export default function EditRecordPage() {
     );
   }
 
-  if (notFound || !record) {
+  if (isNotFound || !record) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-muted/50 px-4">
         <p className="text-sm text-destructive">

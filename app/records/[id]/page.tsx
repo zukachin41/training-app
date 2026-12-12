@@ -15,11 +15,11 @@ export default function RecordDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = params.id;
-  const { user, loading: authLoading } = useAuth();
+  const { user, isAuthLoading } = useAuth();
 
   const [record, setRecord] = useState<TrainingRecord | null>(null);
   const [photos, setPhotos] = useState<MealPhoto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   const fetchRecord = useCallback(async () => {
@@ -29,13 +29,13 @@ export default function RecordDetailPage() {
         ? { error: 'アクセス権限がありません。' }
         : { error: '記録が見つかりません。' };
       setError(data.error);
-      setLoading(false);
+      setIsLoading(false);
       return;
     }
     const data = await res.json();
     setRecord(data.record);
     setPhotos(data.photos ?? []);
-    setLoading(false);
+    setIsLoading(false);
   }, [id]);
 
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function RecordDetailPage() {
     }
   }
 
-  if (loading || authLoading) {
+  if (isLoading || isAuthLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/50">
         <p className="text-sm text-muted-foreground">読み込み中…</p>

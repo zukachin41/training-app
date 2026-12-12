@@ -29,7 +29,7 @@ export function CoachAthleteRequests({
   refreshToken = 0,
 }: CoachAthleteRequestsProps) {
   const [requests, setRequests] = useState<CoachAthleteRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
@@ -52,7 +52,7 @@ export function CoachAthleteRequests({
     } catch {
       setLoadError('申請一覧を取得できませんでした。通信状態をご確認ください。');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, []);
 
@@ -112,7 +112,7 @@ export function CoachAthleteRequests({
         </p>
       )}
 
-      {loading ? (
+      {isLoading ? (
         <p className="text-sm text-muted-foreground">読み込み中…</p>
       ) : loadError ? (
         <p role="alert" className="text-sm text-destructive">

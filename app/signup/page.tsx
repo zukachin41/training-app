@@ -14,7 +14,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'athlete' | 'coach'>('athlete');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,7 +25,7 @@ export default function SignupPage() {
       return;
     }
 
-    setLoading(true);
+    setIsSubmitting(true);
 
     try {
       const res = await fetch('/api/auth/signup', {
@@ -37,13 +37,13 @@ export default function SignupPage() {
 
       if (!res.ok) {
         setError(data.error || '新規登録に失敗しました。');
-        setLoading(false);
+        setIsSubmitting(false);
         return;
       }
 
       if (data.mock) {
         setError('プレビューモードでは実アカウントを作成できません。Supabaseを接続してから登録してください。');
-        setLoading(false);
+        setIsSubmitting(false);
         return;
       }
 
@@ -55,7 +55,7 @@ export default function SignupPage() {
       router.replace('/login');
     } catch {
       setError('通信に失敗しました。接続を確認してもう一度お試しください。');
-      setLoading(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -137,8 +137,8 @@ export default function SignupPage() {
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? '登録中…' : '登録する'}
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? '登録中…' : '登録する'}
           </Button>
         </form>
 

@@ -13,7 +13,7 @@ export default async function CalendarPage() {
         userId={MOCK_ATHLETE.user_id}
         userName={MOCK_ATHLETE.name}
         userRole={MOCK_ATHLETE.role}
-        showAthleteActions
+        canManageRecords
       />
     );
   }
@@ -44,7 +44,7 @@ export default async function CalendarPage() {
       userId={profile.user_id}
       userName={profile.name}
       userRole={profile.role}
-      showAthleteActions
+      canManageRecords
     />
   );
 }

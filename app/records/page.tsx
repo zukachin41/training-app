@@ -14,30 +14,30 @@ import type { TrainingRecord } from '@/lib/types';
  */
 export default function RecordListPage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, isAuthLoading } = useAuth();
   const [records, setRecords] = useState<TrainingRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (authLoading || !user) return;
+    if (isAuthLoading || !user) return;
 
     async function fetchRecords() {
       const res = await fetch(`/api/records?userId=${user?.user_id}`);
       if (!res.ok) {
         setError('記録の取得に失敗しました。');
-        setLoading(false);
+        setIsLoading(false);
         return;
       }
       const data = await res.json();
       setRecords([...(data.records ?? [])].reverse());
-      setLoading(false);
+      setIsLoading(false);
     }
 
     fetchRecords();
-  }, [authLoading, user]);
+  }, [isAuthLoading, user]);
 
-  if (authLoading || loading) {
+  if (isAuthLoading || isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/50">
         <p className="text-sm text-muted-foreground">読み込み中…</p>

@@ -185,7 +185,7 @@ function RecordFormInner({
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const photoPreviewUrls = useRef<string[]>([]);
 
@@ -327,7 +327,7 @@ function RecordFormInner({
       return;
     }
 
-    setSaving(true);
+    setIsSaving(true);
 
     const payload = {
       record_date: recordDate,
@@ -351,7 +351,7 @@ function RecordFormInner({
     if (!res.ok) {
       const data = await res.json();
       setError(data.error || '保存に失敗しました。');
-      setSaving(false);
+      setIsSaving(false);
       return;
     }
 
@@ -371,7 +371,7 @@ function RecordFormInner({
       if (!uploadRes.ok) {
         const data = await uploadRes.json();
         setError(data.error || '写真のアップロードに失敗しました。');
-        setSaving(false);
+        setIsSaving(false);
         return;
       }
     }
@@ -576,10 +576,10 @@ function RecordFormInner({
         )}
         <Button
           type="submit"
-          disabled={saving}
+          disabled={isSaving}
           className="flex-1 bg-violet-500 text-white hover:bg-violet-600"
         >
-          {saving ? '保存中…' : '保存する'}
+          {isSaving ? '保存中…' : '保存する'}
         </Button>
       </div>
       </form>
