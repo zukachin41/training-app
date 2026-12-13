@@ -29,6 +29,7 @@ export interface RecordFormProps {
   /** 既存写真の削除（URL文字列） */
   onRemoveExistingPhoto?: (photoUrl: string) => void;
   mode: 'new' | 'edit';
+  isDemoMode?: boolean;
 }
 
 interface Draft {
@@ -163,6 +164,7 @@ function RecordFormInner({
   existingPhotos = [],
   onRemoveExistingPhoto,
   mode,
+  isDemoMode = false,
 }: RecordFormProps) {
   const router = useRouter();
   const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -190,7 +192,7 @@ function RecordFormInner({
   const photoPreviewUrls = useRef<string[]>([]);
 
   useEffect(() => {
-    if (mode !== 'new') return;
+    if (mode !== 'new' || isDemoMode) return;
 
     const requestedDate = new URLSearchParams(window.location.search).get('date');
     if (requestedDate) {
@@ -215,7 +217,7 @@ function RecordFormInner({
     return () => {
       active = false;
     };
-  }, [mode]);
+  }, [mode, isDemoMode]);
 
   useEffect(
     () => () => {
@@ -318,6 +320,11 @@ function RecordFormInner({
     e.preventDefault();
     setError('');
 
+    if (isDemoMode) {
+      setError('デモでは記録を保存できません。入力内容は画面を離れると失われます。');
+      return;
+    }
+
     if (!fatigueLevel) {
       setError('疲労度を選択してください。');
       return;
@@ -388,7 +395,7 @@ function RecordFormInner({
 
   return (
     <>
-      {mode === 'new' && hasDraft && (
+      {mode === 'new' && !isDemoMode && hasDraft && (
         <div className="mb-5 rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-800">
           保存された下書きがあります。「下書きを復元」ボタンで入力内容を戻せます。
         </div>
@@ -554,7 +561,7 @@ function RecordFormInner({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex gap-2">
-        {mode === 'new' && hasDraft && (
+        {mode === 'new' && !isDemoMode && hasDraft && (
           <Button
             type="button"
             variant="outline"
@@ -564,7 +571,7 @@ function RecordFormInner({
             下書きを復元
           </Button>
         )}
-        {mode === 'new' && (
+        {mode === 'new' && !isDemoMode && (
           <Button
             type="button"
             variant="outline"
@@ -579,7 +586,11 @@ function RecordFormInner({
           disabled={isSaving}
           className="flex-1 bg-violet-500 text-white hover:bg-violet-600"
         >
-          {isSaving ? '保存中…' : '保存する'}
+          {isSaving
+            ? '保存中…'
+            : isDemoMode
+              ? '保存する（デモでは保存されません）'
+              : '保存する'}
         </Button>
       </div>
       </form>

@@ -32,6 +32,8 @@ interface CalendarViewProps {
   canManageRecords?: boolean;
   /** サンプルデータのみを表示する未ログインデモ */
   isDemoMode?: boolean;
+  /** デモ利用者の画面種別 */
+  demoAudience?: 'athlete' | 'coach';
 }
 
 export function CalendarView({
@@ -40,6 +42,7 @@ export function CalendarView({
   userRole,
   canManageRecords = false,
   isDemoMode = false,
+  demoAudience = 'athlete',
 }: CalendarViewProps) {
   const router = useRouter();
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
@@ -170,7 +173,7 @@ export function CalendarView({
   return (
     <div className="min-h-screen bg-muted/50 pb-20 md:pb-8">
       {isDemoMode ? (
-        <DemoHeader />
+        <DemoHeader audience={demoAudience} />
       ) : (
         <AppHeader
           user={{ user_id: userId, name: userName, email: '', role: userRole }}
@@ -180,15 +183,21 @@ export function CalendarView({
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
         {isDemoMode && (
           <section className="rounded-xl border border-violet-200 bg-violet-50 p-4">
-            <p className="font-medium text-violet-900">ゲスト用デモ画面</p>
+            <p className="font-medium text-violet-900">
+              {demoAudience === 'coach'
+                ? '指導者用ゲストデモ'
+                : '選手用ゲストデモ画面'}
+            </p>
             <p className="mt-1 text-sm text-violet-800">
-              ここに表示されるのはサンプルデータです。記録の登録・編集はできません。
+              {demoAudience === 'coach'
+                ? '架空の選手のサンプル記録を閲覧できます。実際の選手情報には接続せず、記録の編集もできません。'
+                : 'ここに表示されるのはサンプルデータです。記録の登録・編集はできません。'}
             </p>
           </section>
         )}
 
-        {canManageRecords && userRole === 'athlete' && (
-          <CoachAthleteRequests role="athlete" />
+        {userRole === 'athlete' && (canManageRecords || isDemoMode) && (
+          <CoachAthleteRequests role="athlete" isDemoMode={isDemoMode} />
         )}
 
         {/* 走行距離集計 */}
@@ -316,7 +325,11 @@ export function CalendarView({
                               router.push(
                                 record
                                   ? isDemoMode
-                                    ? `/demo/records/${record.record_id}`
+                                    ? `/demo/records/${record.record_id}${
+                                        demoAudience === 'coach'
+                                          ? '?audience=coach'
+                                          : ''
+                                      }`
                                     : `/records/${record.record_id}`
                                   : `/records/new?date=${key}`
                               )
@@ -382,6 +395,20 @@ export function CalendarView({
             <h2 className="mb-3 font-bold">記録入力</h2>
             <Button
               onClick={() => router.push('/records/new')}
+              className="w-full bg-violet-500 text-white hover:bg-violet-600"
+            >
+              今日の練習を記録する
+            </Button>
+          </section>
+        )}
+        {isDemoMode && demoAudience === 'athlete' && (
+          <section className="rounded-xl border border-border bg-white p-4">
+            <h2 className="mb-2 font-bold">記録入力</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              入力画面を試せます。デモでは記録を保存できません。
+            </p>
+            <Button
+              onClick={() => router.push('/demo/records/new')}
               className="w-full bg-violet-500 text-white hover:bg-violet-600"
             >
               今日の練習を記録する

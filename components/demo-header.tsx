@@ -1,6 +1,12 @@
 import Link from 'next/link';
 
-export function DemoHeader() {
+interface DemoHeaderProps {
+  audience?: 'athlete' | 'coach';
+}
+
+export function DemoHeader({ audience = 'athlete' }: DemoHeaderProps) {
+  const isCoachDemo = audience === 'coach';
+
   return (
     <header className="border-b border-border bg-white">
       <div className="mx-auto flex min-h-14 max-w-3xl items-center justify-between gap-3 px-4 py-2">
@@ -12,7 +18,13 @@ export function DemoHeader() {
             ゲストデモ
           </span>
         </div>
-        <nav className="flex items-center gap-3 text-sm">
+        <nav className="flex flex-wrap items-center justify-end gap-2 text-xs sm:gap-3 sm:text-sm">
+          <Link
+            href={isCoachDemo ? '/demo' : '/demo/coach'}
+            className="text-violet-700 underline hover:text-violet-900"
+          >
+            {isCoachDemo ? '選手デモページ' : '指導者デモページ'}
+          </Link>
           <Link
             href="/login"
             className="text-muted-foreground underline hover:text-foreground"

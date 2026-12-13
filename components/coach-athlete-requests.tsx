@@ -9,6 +9,54 @@ import type { CoachAthleteRequest, UserRole } from '@/lib/types';
 interface CoachAthleteRequestsProps {
   role: UserRole;
   refreshToken?: number;
+  isDemoMode?: boolean;
+}
+
+const DEMO_ATHLETE_REQUESTS: CoachAthleteRequest[] = [
+  {
+    request_id: 'demo-incoming-pending',
+    status: 'pending',
+    direction: 'received',
+    other_user_id: 'demo-coach-pending',
+    other_name: 'デモ指導者',
+    other_email: 'coach@example.com',
+    created_at: '2026-12-10T09:00:00.000Z',
+    responded_at: null,
+  },
+  {
+    request_id: 'demo-incoming-approved',
+    status: 'approved',
+    direction: 'received',
+    other_user_id: 'demo-coach-approved',
+    other_name: '承認済みサンプル指導者',
+    other_email: 'approved-coach@example.com',
+    created_at: '2026-12-09T09:00:00.000Z',
+    responded_at: '2026-12-10T09:00:00.000Z',
+  },
+  {
+    request_id: 'demo-incoming-rejected',
+    status: 'rejected',
+    direction: 'received',
+    other_user_id: 'demo-coach-rejected',
+    other_name: '拒否済みサンプル指導者',
+    other_email: 'rejected-coach@example.com',
+    created_at: '2026-12-08T09:00:00.000Z',
+    responded_at: '2026-12-09T09:00:00.000Z',
+  },
+];
+
+function isVisibleRequest(
+  request: CoachAthleteRequest,
+  role: UserRole
+): boolean {
+  if (role === 'coach') {
+    return (
+      request.direction === 'sent' &&
+      (request.status === 'pending' || request.status === 'rejected')
+    );
+  }
+
+  return request.direction === 'received' && request.status === 'pending';
 }
 
 function statusLabel(status: CoachAthleteRequest['status']) {
@@ -27,6 +75,7 @@ function statusLabel(status: CoachAthleteRequest['status']) {
 export function CoachAthleteRequests({
   role,
   refreshToken = 0,
+  isDemoMode = false,
 }: CoachAthleteRequestsProps) {
   const [requests, setRequests] = useState<CoachAthleteRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,6 +86,12 @@ export function CoachAthleteRequests({
 
   const fetchRequests = useCallback(async () => {
     setLoadError('');
+    if (isDemoMode) {
+      setRequests(DEMO_ATHLETE_REQUESTS);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const response = await fetch('/api/coach/athlete-requests', {
         cache: 'no-store',
@@ -54,7 +109,7 @@ export function CoachAthleteRequests({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => {
     void fetchRequests();
@@ -95,9 +150,7 @@ export function CoachAthleteRequests({
   }
 
   const visibleRequests = requests.filter((request) =>
-    role === 'coach'
-      ? request.direction === 'sent'
-      : request.direction === 'received'
+    isVisibleRequest(request, role)
   );
 
   return (
@@ -108,7 +161,9 @@ export function CoachAthleteRequests({
 
       {role === 'athlete' && (
         <p className="mb-3 text-sm text-muted-foreground">
-          承認するまでは、指導者はあなたの記録を見ることができません。申請はこの画面に表示され、メール通知はありません。
+          {isDemoMode
+            ? 'これは架空の申請サンプルです。実際の申請ではありません。'
+            : '承認するまでは、指導者はあなたの記録を見ることができません。申請はこの画面に表示され、メール通知はありません。'}
         </p>
       )}
 
@@ -151,7 +206,9 @@ export function CoachAthleteRequests({
                 </span>
               </div>
 
-              {role === 'athlete' && request.status === 'pending' && (
+              {role === 'athlete' &&
+                request.status === 'pending' &&
+                !isDemoMode && (
                 <div className="mt-3 flex gap-2">
                   <Button
                     size="sm"
