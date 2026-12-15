@@ -1,30 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { ja } from 'date-fns/locale';
 import { UserPlus } from 'lucide-react';
 import { CoachAthleteRequests } from '@/components/coach-athlete-requests';
+import { CoachAthleteUnlinkManager } from '@/components/coach-athlete-unlink-manager';
 import { AppHeader } from '@/components/app-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/components/auth-provider';
 import type { AthleteSearchResult } from '@/lib/types';
 
-interface Athlete {
-  id: string;
-  athlete_id: string;
-  name: string;
-  email: string;
-}
-
 export default function CoachPage() {
   const router = useRouter();
   const { user, isAuthLoading } = useAuth();
-  const [athletes, setAthletes] = useState<Athlete[]>([]);
-  const [isListLoading, setIsListLoading] = useState(true);
-  const [listError, setListError] = useState('');
   const [searchText, setSearchText] = useState('');
   const [selectedAthlete, setSelectedAthlete] =
     useState<AthleteSearchResult | null>(null);
@@ -39,35 +30,12 @@ export default function CoachPage() {
 
   const todayLabel = format(new Date(), 'yyyy年M月d日（E）', { locale: ja });
 
-  const fetchAthletes = useCallback(async () => {
-    setListError('');
-    try {
-      const response = await fetch('/api/coach/athletes', {
-        cache: 'no-store',
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        setListError(data.error || '担当選手の取得に失敗しました。');
-        return;
-      }
-
-      setAthletes(data.athletes ?? []);
-    } catch {
-      setListError('担当選手を取得できませんでした。通信状態をご確認ください。');
-    } finally {
-      setIsListLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (isAuthLoading || !user) return;
     if (user.role !== 'coach') {
       router.replace('/calendar');
-      return;
     }
-    void fetchAthletes();
-  }, [isAuthLoading, user, router, fetchAthletes]);
+  }, [isAuthLoading, user, router]);
 
   useEffect(() => {
     const query = searchText.trim();
@@ -188,46 +156,10 @@ export default function CoachPage() {
           <p className="mt-1 text-sm text-muted-foreground">{todayLabel}</p>
         </section>
 
-        <section className="rounded-xl border border-border bg-white p-5">
-          <h2 className="mb-3 font-bold">担当選手一覧</h2>
-
-          {isListLoading ? (
-            <p className="text-sm text-muted-foreground">読み込み中…</p>
-          ) : listError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {listError}
-            </p>
-          ) : athletes.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">
-              担当選手が登録されていません
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {athletes.map((athlete) => (
-                <div
-                  key={athlete.id}
-                  className="flex items-center justify-between rounded-lg border border-border p-3"
-                >
-                  <div>
-                    <p className="font-medium">{athlete.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {athlete.email}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      router.push(`/coach/athletes/${athlete.athlete_id}`)
-                    }
-                  >
-                    記録を見る
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <CoachAthleteUnlinkManager
+          role="coach"
+          showRecordLinks
+        />
 
         <section className="rounded-xl border border-border bg-white p-5">
           <h2 className="mb-2 flex items-center gap-2 font-bold">

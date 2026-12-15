@@ -16,6 +16,7 @@ import {
 } from 'date-fns';
 import { ja } from 'date-fns/locale';
 import { CoachAthleteRequests } from '@/components/coach-athlete-requests';
+import { CoachAthleteUnlinkManager } from '@/components/coach-athlete-unlink-manager';
 import { Button } from '@/components/ui/button';
 import { AppHeader } from '@/components/app-header';
 import { DemoHeader } from '@/components/demo-header';
@@ -198,6 +199,9 @@ export function CalendarView({
 
         {userRole === 'athlete' && (canManageRecords || isDemoMode) && (
           <CoachAthleteRequests role="athlete" isDemoMode={isDemoMode} />
+        )}
+        {userRole === 'athlete' && canManageRecords && !isDemoMode && (
+          <CoachAthleteUnlinkManager role="athlete" />
         )}
 
         {/* 走行距離集計 */}

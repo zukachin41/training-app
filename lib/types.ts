@@ -43,6 +43,22 @@ export interface CoachAthleteRequest {
   responded_at: string | null;
 }
 
+export type CoachAthleteUnlinkRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected';
+
+export interface CoachAthleteUnlinkRequest {
+  request_id: string;
+  status: CoachAthleteUnlinkRequestStatus;
+  direction: 'sent' | 'received';
+  other_user_id: string;
+  other_name: string;
+  other_email: string;
+  created_at: string;
+  responded_at: string | null;
+}
+
 export interface AthleteSearchResult {
   athlete_id: string;
   athlete_name: string;
