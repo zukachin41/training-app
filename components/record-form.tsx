@@ -26,8 +26,8 @@ export interface RecordFormProps {
   record?: TrainingRecord;
   /** 編集モード時の既存写真 */
   existingPhotos?: MealPhoto[];
-  /** 既存写真の削除（URL文字列） */
-  onRemoveExistingPhoto?: (photoUrl: string) => void;
+  /** 既存写真の削除（写真レコード） */
+  onRemoveExistingPhoto?: (photo: MealPhoto) => void;
   mode: 'new' | 'edit';
   isDemoMode?: boolean;
 }
@@ -510,7 +510,7 @@ function RecordFormInner({
                 {onRemoveExistingPhoto && (
                   <button
                     type="button"
-                    onClick={() => onRemoveExistingPhoto(photo.photo_url)}
+                    onClick={() => onRemoveExistingPhoto(photo)}
                     className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-xs text-white"
                     aria-label="写真を削除"
                   >

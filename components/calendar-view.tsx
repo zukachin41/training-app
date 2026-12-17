@@ -200,10 +200,6 @@ export function CalendarView({
         {userRole === 'athlete' && (canManageRecords || isDemoMode) && (
           <CoachAthleteRequests role="athlete" isDemoMode={isDemoMode} />
         )}
-        {userRole === 'athlete' && canManageRecords && !isDemoMode && (
-          <CoachAthleteUnlinkManager role="athlete" />
-        )}
-
         {/* 走行距離集計 */}
         <section className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-border bg-white p-4">
@@ -418,6 +414,9 @@ export function CalendarView({
               今日の練習を記録する
             </Button>
           </section>
+        )}
+        {userRole === 'athlete' && canManageRecords && !isDemoMode && (
+          <CoachAthleteUnlinkManager role="athlete" />
         )}
       </main>
     </div>

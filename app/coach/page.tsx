@@ -156,11 +156,6 @@ export default function CoachPage() {
           <p className="mt-1 text-sm text-muted-foreground">{todayLabel}</p>
         </section>
 
-        <CoachAthleteUnlinkManager
-          role="coach"
-          showRecordLinks
-        />
-
         <section className="rounded-xl border border-border bg-white p-5">
           <h2 className="mb-2 flex items-center gap-2 font-bold">
             <UserPlus className="h-4 w-4" />
@@ -292,6 +287,8 @@ export default function CoachPage() {
           role="coach"
           refreshToken={requestRefreshToken}
         />
+
+        <CoachAthleteUnlinkManager role="coach" showRecordLinks />
       </main>
     </div>
   );

@@ -33,16 +33,16 @@ export default function EditRecordPage() {
     fetchRecord();
   }, [fetchRecord]);
 
-  async function removePhoto(photoUrl: string) {
+  async function removePhoto(photo: MealPhoto) {
     if (!confirm('この写真を削除しますか？')) return;
 
     const res = await fetch(
-      `/api/photos?recordId=${id}&photoUrl=${encodeURIComponent(photoUrl)}`,
+      `/api/photos?recordId=${id}&photoId=${encodeURIComponent(photo.photo_id)}&photoUrl=${encodeURIComponent(photo.photo_url)}`,
       { method: 'DELETE' }
     );
 
     if (res.ok) {
-      setPhotos((prev) => prev.filter((p) => p.photo_url !== photoUrl));
+      setPhotos((prev) => prev.filter((p) => p.photo_id !== photo.photo_id));
     } else {
       alert('写真の削除に失敗しました。');
     }
