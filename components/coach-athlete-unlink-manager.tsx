@@ -156,6 +156,9 @@ export function CoachAthleteUnlinkManager({
       .filter((request) => request.status === 'pending')
       .map((request) => [request.other_user_id, request])
   );
+  const visibleRequests = requests.filter(
+    (request) => request.status !== 'approved'
+  );
 
   return (
     <section className="rounded-xl border border-border bg-white p-5">
@@ -242,13 +245,13 @@ export function CoachAthleteUnlinkManager({
           )}
 
           <h3 className="mb-2 mt-5 text-sm font-semibold">解除申請</h3>
-          {requests.length === 0 ? (
+          {visibleRequests.length === 0 ? (
             <p className="py-2 text-sm text-muted-foreground">
               解除申請はありません。
             </p>
           ) : (
             <ul className="space-y-3">
-              {requests.map((requestItem) => (
+              {visibleRequests.map((requestItem) => (
                 <li
                   key={requestItem.request_id}
                   className="rounded-lg border border-border p-3"
