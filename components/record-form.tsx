@@ -408,6 +408,7 @@ function RecordFormInner({
           type="date"
           value={recordDate}
           onChange={(e) => setRecordDate(e.target.value)}
+          max={todayStr}
           required
         />
       </div>

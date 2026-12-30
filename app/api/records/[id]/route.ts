@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { MOCK_MODE } from '@/lib/config';
 import { MOCK_RECORDS, MOCK_ATHLETE } from '@/lib/mock-data';
+import { format, isValid, parseISO } from 'date-fns';
 
 /**
  * 記録の詳細取得（GET /api/records/[id]）。
@@ -143,6 +144,33 @@ export async function PUT(
       { status: 403 }
     );
   }
+
+  const record_date = body.record_date;
+  const parsedDate =
+  typeof record_date === 'string' ? parseISO(record_date) : null;
+
+if (
+  !parsedDate ||
+  !isValid(parsedDate) ||
+  format(parsedDate, 'yyyy-MM-dd') !== record_date
+) {
+  return NextResponse.json(
+    { error: '記録日が正しくありません。' },
+    { status: 400 }
+  );
+}
+
+// アプリの基準日が日本時間の場合
+const today = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Tokyo',
+}).format(new Date());
+
+if (record_date > today) {
+  return NextResponse.json(
+    { error: '未来の日付は記録できません。' },
+    { status: 400 }
+  );
+}
 
   // 記録日を変更する場合は重複チェック
   if (body.record_date && body.record_date !== existing.record_date) {
