@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { MOCK_MODE } from '@/lib/config';
 import { MOCK_RECORDS, MOCK_ATHLETE } from '@/lib/mock-data';
+import { format, isValid, parseISO } from 'date-fns';
 
 /**
  * 記録一覧の取得（GET /api/records）。
@@ -109,6 +110,32 @@ export async function POST(request: Request) {
   if (!record_date) {
     return NextResponse.json(
       { error: '記録日を入力してください。' },
+      { status: 400 }
+    );
+  }
+
+  const parsedRecordDate =
+    typeof record_date === 'string' ? parseISO(record_date) : null;
+
+  if (
+    !parsedRecordDate ||
+    !isValid(parsedRecordDate) ||
+    format(parsedRecordDate, 'yyyy-MM-dd') !== record_date
+  ) {
+    return NextResponse.json(
+      { error: '記録日が正しくありません。'},
+      { status: 400 }
+    );
+  }
+
+  //アプリの基準日が日本時間の場合
+  const today = new Intl.DateTimeFormat('sv-SE',{
+    timeZone: 'Asia/Tokyo',
+  }).format(new Date());
+
+  if (record_date > today) {
+    return NextResponse.json(
+      { error: '記録日は未来の日付に設定できません。' },
       { status: 400 }
     );
   }
